@@ -188,27 +188,6 @@ func TestFoldNoCameraLog(t *testing.T) {
 	}
 }
 
-// C: 问候按天轮换 + 预告窗口按天抖动。
-func TestDayOpenerRotates(t *testing.T) {
-	d1 := time.Date(2026, 11, 3, 7, 20, 0, 0, time.Local)
-	d1b := time.Date(2026, 11, 3, 9, 50, 0, 0, time.Local)
-	if dayOpener(d1) != dayOpener(d1b) {
-		t.Fatal("同一天换了句子 —— 重生成会不一致")
-	}
-	seen := map[string]bool{}
-	for i := 0; i < 8; i++ {
-		day := d1.AddDate(0, 0, i)
-		s := dayOpener(day)
-		if !looksLikeGreeting(s) {
-			t.Errorf("%s 的口头禅不是问候: %q", day.Format("01-02"), s)
-		}
-		seen[s] = true
-	}
-	if len(seen) < 2 {
-		t.Fatalf("八天全是同一句 —— 就成了闹钟: %v", seen)
-	}
-}
-
 func TestPreviewLeadVariesByDay(t *testing.T) {
 	vals := map[int]bool{}
 	for i := 0; i < 14; i++ {

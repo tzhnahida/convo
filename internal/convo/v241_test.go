@@ -44,16 +44,16 @@ func TestBuildSystem_v241_injections(t *testing.T) {
 		// 两边各测各的, 不许因为改默认值就把这条一起改松。
 		TimePrecise: true,
 	}, p, "ja")
-	for _, want := range []string{"最高原则", "先像朋友、像真人", "【当前时间】", "UTC", "【示例对话】",
-		"不要: ", "你可以: ", "出现即失败", "两个 text 项", "每句话最多 1 个梗", "1~15 字",
-		// ⚠️ 2026-10-14 生产事故后新增的两条硬线:
-		// ① 没有条数上限 → 对方发一句话, 它连回 5 条 (刷屏);
-		// ② 没有反虚构约束 → 对方只发了一条, 它却说「你这一串刷屏」。
-		"reply 最多 2 条", "不许凭空断言", "不许有无来由的反应",
-		// ⚠️ Day-1 首轮审查的三条 (全是"防御性 AI 味"):
-		"不许自证", "不许给对话画句号", "绝对不许论证",
-		// ⚠️ 真实语料分析得出的两条 (112 条人话: 中位 5 字, 58% ≤5 字, 只有 8% 带问号):
-		"单字/两三字回复是常态", "少用问句"} {
+	for _, want := range []string{"【平时怎么聊】", "你是聊天里的朋友", "先看看 ta 这会儿最在意什么",
+		"【当前时间】", "UTC", "【示例对话】", "【语言规则】", "【输出】",
+		// 2026-12-28：稳定段改成正向的「日常怎么聊」，保留事实边界、群一条气泡、不用每轮提问。
+		"reply 至少一条 text", "最多两个 text 项", "群聊里系统会把连续的话合成一条发",
+		"说话要有依据", "不编自己的经历", "只聊自己确实经历过的事",
+		"有自己的脾气", "被冒犯可以不接茬", "对方叫停、表示不想聊就停下",
+		"有真好奇的再问", "也可以完全不问", "每轮最多一个", "不必每句都带口头禅",
+		// 语言/表情/图片的硬边界仍要留给模型可见。
+		"不猜图里没写的内容", "[QQ表情265]", "一次最多一个",
+	} {
 		if !strings.Contains(sys, want) {
 			t.Fatalf("buildSystem missing %q", want)
 		}
@@ -71,6 +71,25 @@ func TestBuildSystem_v241_negativeExamples(t *testing.T) {
 	// 无梗库 → 不得出现【你会的梗】段
 	if strings.Contains(sys, "【你会的梗】") {
 		t.Fatalf("no-slang case should not inject 黑话表")
+	}
+}
+
+// 2026-12-28 用户批准：删掉实测病灶、反面教材、教怼人和教「已读乱回只发？」的示范；
+// 稳定提示只描述海梦们平时怎么说话，沟通边界交给校验层。
+func TestBuildSystem_NoRoboticNegativeTeaching(t *testing.T) {
+	d := &DialogEngine{}
+	p := &PersonaProfile{Name: "海梦", Description: "爱笑的高二女生", Personality: "直球、元气",
+		SystemPrompt: "我是喜多川海梦。喜欢cos和做衣服，说话直来直去，藏不住情绪。", Catchphrase: "わかる〜！"}
+	sys := d.buildSystem(DialogInput{UserText: "今天好累"}, p, "ja")
+	for _, want := range []string{"【你自己的说话方式】", "我是喜多川海梦", "平时的小习惯", "不用每句都挂"} {
+		if !strings.Contains(sys, want) {
+			t.Fatalf("missing positive persona wiring %q", want)
+		}
+	}
+	for _, banned := range []string{"出现即失败", "实测病灶", "不许自证", "不许给对话画句号", "绝对不许论证", "已读乱回", "只发？", "你再说一遍试试", "我推荐费很贵的", "今天群里在聊", "实测群里", "58%"} {
+		if strings.Contains(sys, banned) {
+			t.Errorf("提示词还在教机器味/防御味 %q", banned)
+		}
 	}
 }
 

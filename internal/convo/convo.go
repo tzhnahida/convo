@@ -1322,6 +1322,12 @@ func (e *Engine) OnTick(ctx context.Context, action TickAction) error {
 
 	switch action.Kind {
 	case ActPreview:
+		// 2026-12-28：问候不再是每日闹钟。先看今天有没有开口的来由，
+		// 没有就不进入候选（不调用模型、不涨计数），也不拿模板兜底。
+		if ok, why := e.morningCandidate(now); !ok {
+			log.Info("convo:engine", "晨间问候跳过: %s", why)
+			return nil
+		}
 		return e.proactive(ctx, p, DialogInput{
 			State:      e.currentState(),
 			ActionKind: ActPreview,
@@ -1483,23 +1489,9 @@ func (e *Engine) proactive(ctx context.Context, p *PersonaProfile, in DialogInpu
 	// ⚠️ 2026-10-27: 预览只发一条 —— 一旦连发, 它就变成独自播报行程。
 	if in.ActionKind == ActPreview {
 		frame.Reply = onlyFirstBubble(frame.Reply)
-		// ⚠️ 2026-10-30 用户: 「问候类呢?！」—— 产出仍是评论和提问。
-		// 两条硬闸: ① ask_share 不许在预告里追加 (那是审问);
-		// ② 开头必须是问候 —— 重生成一次仍不是 → 兜底一句朴素的问候。
+		// 不追加追问。2026-12-28 起不再逼它用问候开头，也不重生成/兜底：
+		// 有话则自然说一句，没话说就保持沉默；模板只会让它像闹钟。
 		frame.AskShare = nil
-		if !frame.Refused && !looksLikeGreeting(FrameText(frame)) {
-			if f2, ferr := e.dialogReply(ctx, in, p); ferr == nil {
-				f2.Reply = onlyFirstBubble(f2.Reply)
-				f2.AskShare = nil
-				if !f2.Refused && looksLikeGreeting(FrameText(f2)) {
-					frame = f2
-				}
-			}
-			if !frame.Refused && !looksLikeGreeting(FrameText(frame)) {
-				log.Info("convo:engine", "预告写不出问候, 用兜底句")
-				frame = OutputFrame{Reply: []FrameItem{{Kind: "text", Text: fallbackGreeting(clock.Now())}}}
-			}
-		}
 	}
 	// A3: 延迟回复 = **隔了好一阵才回一句**, 不是把当时的对话接回来.
 	//

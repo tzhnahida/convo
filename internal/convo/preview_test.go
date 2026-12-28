@@ -17,7 +17,7 @@ func TestPreview_NamesTheNextSlotNotTheCurrent(t *testing.T) {
 		PreviewNext: StateBusy, // 07:30 起要忙
 		PreviewAt:   "07:30",
 	}, p, "ja")
-	if !strings.Contains(sys, "07:30") || !strings.Contains(sys, "忙正事") {
+	if !strings.Contains(sys, "忙自己的事") || strings.Contains(sys, "差不多该睡了") {
 		t.Fatalf("预告没说清下一格是什么: %s", sys)
 	}
 	if strings.Contains(sys, "马上要去「") {
@@ -28,7 +28,7 @@ func TestPreview_NamesTheNextSlotNotTheCurrent(t *testing.T) {
 	if strings.Contains(sys, "别再用这种说法") {
 		t.Fatalf("预告又把旧话题递到嘴边了: %s", sys)
 	}
-	if !strings.Contains(sys, "别接着之前的旧话题") {
+	if !strings.Contains(sys, "别硬接已经放下的旧话题") {
 		t.Fatalf("预告没有禁止翻旧账: %s", sys)
 	}
 
@@ -61,13 +61,13 @@ func TestPreview_AsksThemInsteadOfReportingSchedule(t *testing.T) {
 		PreviewNext: StateBusy,
 		PreviewAt:   "09:00",
 	}, p, "ja")
-	for _, want := range []string{"别报行程", "开头必须是一句问候", "只发一条"} {
+	for _, want := range []string{"不用汇报行程", "不要求用问候开头", "只发一条"} {
 		if !strings.Contains(sys, want) {
 			t.Fatalf("预告提示缺少 %q: %s", want, sys)
 		}
 	}
-	if strings.Contains(sys, "只说眼前这件事") {
-		t.Fatalf("旧的行程播报提示还在: %s", sys)
+	if strings.Contains(sys, "开头必须是一句问候") {
+		t.Fatalf("旧的强制问候提示还在: %s", sys)
 	}
 }
 

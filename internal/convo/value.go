@@ -1069,6 +1069,10 @@ func (e *Engine) SpeakInGroupSeeing(ctx context.Context, sceneKey string, groupI
 	if frame.Degraded {
 		frame = groupDegradeReaction(frame)
 	}
+	// 2026-12-28：模型按提示写了两条 text 时，旧循环只发第一条，第二条被静默 continue
+	// （12 月 159 条群回复有 111 条这样丢半句）。群聊仍只占一个气泡：
+	// 先把同轮所有 text 合成一口气，再走原来的节奏、整形、重复和追问闸。
+	frame.Reply = mergeGroupTextItems(frame.Reply)
 	// 2026-10-23 P2: 群聊一轮**只说一句** (表情另算) —— 拆条是刷屏。
 	textSent := 0
 	stickerSent := 0 // D: 本轮已发几张表情
@@ -1206,4 +1210,30 @@ func SelfRoleLine(sc *Scene, cfg GroupConfig) string {
 		", 跟这个群的关系是" + stageCN + "。\n")
 	b.WriteString("表现: " + behavior + "\n")
 	return b.String()
+}
+
+// mergeGroupTextItems 把群聊同轮的所有 text 项合成一条，放在第一个 text 的位置。
+// 不丢后面的意思，也不增加气泡；sticker 等其它项保持原有相对顺序。
+// 这里只拼接，换行清理/问句限额仍由发送循环的 normalizeWithQuestionCap 一次处理。
+func mergeGroupTextItems(items []FrameItem) []FrameItem {
+	out := make([]FrameItem, 0, len(items))
+	joined := make([]string, 0, 2)
+	first := -1
+	for _, item := range items {
+		if item.Kind != "text" {
+			out = append(out, item)
+			continue
+		}
+		if t := strings.TrimSpace(item.Text); t != "" {
+			joined = append(joined, t)
+		}
+		if first < 0 {
+			first = len(out)
+			out = append(out, FrameItem{Kind: "text"})
+		}
+	}
+	if first >= 0 {
+		out[first].Text = strings.Join(joined, " ")
+	}
+	return out
 }
