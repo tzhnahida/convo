@@ -28,6 +28,7 @@ data/
 .codegraph/
 .shot/
 .page-check.js
+/.deploy/
 
 # ——— 我改代码时的临时脚本 ———
 *.py

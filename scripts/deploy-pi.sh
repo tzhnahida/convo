@@ -18,9 +18,11 @@ set -euo pipefail
 
 PI="${PI:-pi}"
 DIR="${DIR:-/home/tzh/convo}"
-BIN=/tmp/convo-arm64
-
 cd "$(dirname "$0")/.."
+# 编译产物放在仓库里。Git Bash 的 /tmp 映射到 Windows 临时目录, 但原生 scp/node
+# 会把 /tmp 当成当前盘根的 F:\tmp —— 曾因此传回上一次的旧二进制。
+BIN="$PWD/.deploy/convo-linux-arm64"
+mkdir -p "$(dirname "$BIN")"
 
 echo "=== 页面闸 · JS 语法 (node --check) ==="
 # ⚠️ 整页 HTML 是一个 Go raw string —— JS 里的语法错误**编译期报不出来**。
@@ -45,7 +47,10 @@ LOCAL_MD5=$(md5sum "$BIN" | cut -d" " -f1)
 echo "    local md5 = $LOCAL_MD5"
 
 echo "=== 2/5 上传 ==="
-scp -o ConnectTimeout=15 "$BIN" "$PI:$DIR/convo.new"
+# 走已压缩的 SSH 流, 并让 node 使用 Windows 路径 (它会按原生规则解析 /tmp)。
+BIN_FOR_NODE="$BIN"
+if command -v cygpath >/dev/null 2>&1; then BIN_FOR_NODE=$(cygpath -w "$BIN"); fi
+node -e 'const fs=require("fs"), zlib=require("zlib"); fs.createReadStream(process.argv[1]).pipe(zlib.createGzip({level:9})).pipe(process.stdout)' "$BIN_FOR_NODE" | ssh -o BatchMode=yes -o ConnectTimeout=15 "$PI" "gzip -dc > $DIR/convo.new"
 REMOTE_MD5=$(ssh "$PI" "md5sum $DIR/convo.new | cut -d\" \" -f1")
 echo "    remote md5 = $REMOTE_MD5"
 if [ "$LOCAL_MD5" != "$REMOTE_MD5" ]; then
